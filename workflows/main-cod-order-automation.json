@@ -1,0 +1,664 @@
+{
+  "id": "szCsOrderMain001",
+  "name": "CASE 2 · E-commerce COD Order Automation (public demo · main)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## E-commerce COD order automation\nOrder in → **SW1** COD risk score + Bangla verification message → customer confirms (form page = simulated WhatsApp reply) → **SW2** courier rate comparison + simulated booking → customer review → **SW3** delivery SMS + review sentiment + reply / escalation.\n\nPublic demo `/form/demo-cod-order` · fake data · free models.",
+        "height": 320,
+        "width": 470,
+        "color": 5
+      },
+      "id": "7dd2049c-5510-5b3f-ba4b-daa1113f5571",
+      "name": "Note 0",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -480,
+        -380
+      ]
+    },
+    {
+      "parameters": {
+        "formTitle": "COD Order Verification + Courier + Review · live demo",
+        "formDescription": "Play the shop and the customer. Place a sample Cash-on-Delivery order: the system scores fraud/return risk, writes the Bangla verification message, books the cheapest reliable courier (simulated), then handles the customer's review. Use fake details only.\n\nNote: this public demo runs on free AI models, so accuracy is limited. With paid, better models the output is much better.\nনোট: এই ডেমোতে ফ্রি AI মডেল ব্যবহার করা হয়েছে, তাই নির্ভুলতা সীমিত। পেইড ও উন্নত মডেল ব্যবহার করলে আউটপুট অনেক ভালো হবে।",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Customer name",
+              "fieldName": "name",
+              "fieldType": "text",
+              "requiredField": true,
+              "placeholder": "e.g. Sumaiya (fake)"
+            },
+            {
+              "fieldLabel": "Mobile number",
+              "fieldName": "phone",
+              "fieldType": "text",
+              "requiredField": true,
+              "placeholder": "01712345678"
+            },
+            {
+              "fieldLabel": "District",
+              "fieldName": "district",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Dhaka"
+                  },
+                  {
+                    "option": "Chattogram"
+                  },
+                  {
+                    "option": "Sylhet"
+                  },
+                  {
+                    "option": "Rajshahi"
+                  },
+                  {
+                    "option": "Khulna"
+                  },
+                  {
+                    "option": "Barishal"
+                  },
+                  {
+                    "option": "Rangpur"
+                  },
+                  {
+                    "option": "Mymensingh"
+                  },
+                  {
+                    "option": "Cumilla"
+                  },
+                  {
+                    "option": "Gazipur"
+                  },
+                  {
+                    "option": "Narayanganj"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Delivery address",
+              "fieldName": "address",
+              "fieldType": "textarea",
+              "requiredField": true,
+              "placeholder": "House 10, Road 3, Mirpur 10, Dhaka"
+            },
+            {
+              "fieldLabel": "Products",
+              "fieldName": "items",
+              "fieldType": "checkbox",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Cotton Panjabi (M)"
+                  },
+                  {
+                    "option": "Smartwatch S9"
+                  },
+                  {
+                    "option": "Skincare combo pack"
+                  },
+                  {
+                    "option": "Leather wallet"
+                  },
+                  {
+                    "option": "Bluetooth headphones"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Payment",
+              "fieldName": "payment",
+              "fieldType": "dropdown",
+              "requiredField": false,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Cash on Delivery"
+                  },
+                  {
+                    "option": "bKash (paid)"
+                  },
+                  {
+                    "option": "Nagad (paid)"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "responseMode": "lastNode",
+        "options": {
+          "path": "demo-cod-order",
+          "buttonLabel": "Place order",
+          "appendAttribution": false,
+          "ignoreBots": true
+        }
+      },
+      "id": "66c6498f-cb73-5f16-a3d9-f6c16e2ce4c4",
+      "name": "Demo form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.5,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "05cafe0c-1239-5f93-9361-dd66afe93f75"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\nconst pick = (o, ...keys) => { for (const k of keys) { if (o && o[k] !== undefined && o[k] !== null && o[k] !== '') return o[k]; } return ''; };\nconst clip = (s, n) => String(s ?? '').slice(0, n);\nfunction gtext(r){\n  if (r && r.error) throw new Error('The free AI model is busy right now (' + clip(JSON.stringify(r.error), 160) + '). Please try again in a minute.');\n  const m = (((r || {}).choices || [])[0] || {}).message;\n  if (!m) throw new Error('The free AI model did not answer (' + clip(JSON.stringify(r), 160) + '). Please try again in a minute.');\n  let t = m.content; if (Array.isArray(t)) t = t.map(x => x.text || '').join('');\n  t = String(t || '').replace(/【[^】]*】/g, '').trim();\n  if (!t) throw new Error('The free AI model returned an empty answer. Please try again.');\n  return t;\n}\nfunction gjson(r){\n  const t = gtext(r).replace(/^```(?:json)?\\s*/i, '').replace(/```\\s*$/, '').trim();\n  try { return JSON.parse(t); } catch (e) {\n    const a = t.indexOf('{'), b = t.lastIndexOf('}');\n    if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1)); } catch (e2) {} }\n    throw new Error('The free AI model answered in a broken format. Please press back and try again.');\n  }\n}\nfunction gsources(r){\n  const m = ((((r || {}).choices) || [])[0] || {}).message || {}; const out = [];\n  for (const t of (m.executed_tools || [])) {\n    for (const x of String(t.output || '').matchAll(/【\\d+†([^†】]+)†([^】\\s]+)】/g)) {\n      const d = x[2].trim(); const title = x[1].replace(/\\s*L\\d+:\\s*/g, ' ').replace(/\\\\\\|/g, '|').replace(/\\s+/g, ' ').trim();\n      if (/^[a-z0-9.-]+\\.[a-z]{2,}$/i.test(d) && !out.find(o => o.title === title)) out.push({ title, uri: 'https://' + d });\n    }\n  }\n  return out;\n}\nconst arr = x => Array.isArray(x) ? x : (x ? [x] : []);\nconst CARD = 'style=\"background:#f6f7fb;border:1px solid #e3e6ef;border-radius:10px;padding:14px 16px;margin:12px 0;text-align:left\"';\nconst H = (t) => '<h3 style=\"margin:18px 0 6px;font-size:16px;text-align:left\">' + t + '</h3>';\nconst P = (t) => '<p style=\"margin:6px 0;text-align:left;line-height:1.5\">' + t + '</p>';\nconst UL = (a) => '<ul style=\"text-align:left;margin:6px 0 6px 18px;line-height:1.5\">' + arr(a).map(x => '<li>' + esc(typeof x === 'object' ? JSON.stringify(x) : x) + '</li>').join('') + '</ul>';\nconst BADGE = (t, c) => '<span style=\"display:inline-block;padding:3px 10px;border-radius:999px;background:' + c + ';color:#fff;font-size:12px;font-weight:600\">' + esc(t) + '</span>';\nconst TABLE = (rows) => '<table style=\"width:100%;font-size:14px;text-align:left;margin-top:6px\">' + rows.map(r => '<tr><td style=\"color:#666;padding:2px 8px 2px 0;vertical-align:top\">' + esc(r[0]) + '</td><td><b>' + esc(r[1]) + '</b></td></tr>').join('') + '</table>';\nconst GRID = (head, rows) => '<div style=\"overflow-x:auto\"><table style=\"width:100%;border-collapse:collapse;background:#fff;font-size:13px;text-align:left\"><tr style=\"background:#eaecf3\">' + head.map(h => '<th style=\"padding:5px\">' + esc(h) + '</th>').join('') + '</tr>' + rows.map(r => '<tr>' + r.map(c => '<td style=\"padding:5px;border-top:1px solid #e3e6ef;vertical-align:top\">' + c + '</td>').join('') + '</tr>').join('') + '</table></div>';\nconst LANG = l => /bang|বাং/i.test(String(l)) ? 'Bangla written in Bengali script (বাংলা অক্ষরে), never Banglish/Latin letters' : 'English';\nconst BLOG = t => String(t || '').split(/\\n/).map(l => l.trim()).filter(Boolean).map(l => /^#{1,4} /.test(l) ? '<h4 style=\"margin:12px 0 4px;text-align:left\">' + esc(l.replace(/^#+ /, '')) + '</h4>' : P(esc(l))).join('');\nconst nl2br = s => esc(s).replace(/\\n/g, '<br>');\nconst NOTE = '<div style=\"margin:18px 0 6px;padding:10px 12px;border-radius:8px;background:#fff8e1;border:1px solid #f3d27a;font-size:12.5px;text-align:left;line-height:1.5\">⚠️ Note: this public demo runs on free AI models, so accuracy is limited. With paid, better models the output is much better.<br>⚠️ নোট: এই ডেমোতে ফ্রি AI মডেল ব্যবহার করা হয়েছে, তাই নির্ভুলতা সীমিত। পেইড ও উন্নত মডেল ব্যবহার করলে আউটপুট অনেক ভালো হবে।</div>';\nconst FOOT = NOTE + '<p style=\"margin-top:14px;font-size:12px;color:#888;text-align:center\">Demo built with self-hosted n8n + free AI models (Groq gpt-oss / OpenRouter :free) by <a href=\"https://saizul.com/ai-automation-projects/\" target=\"_blank\">Saizul Amin</a>. All data is sample/fake. In production this connects to your real channels, CRM and systems.</p>';\n\nconst sd = $getWorkflowStaticData('global');\nconst _now = new Date(Date.now() + 6 * 3600e3).toISOString();\nconst hour = _now.slice(0, 13), day = _now.slice(0, 10);\nif (!sd.rl || sd.rl.h !== hour) sd.rl = { h: hour, n: 0 };\nif (!sd.rd || sd.rd.d !== day) sd.rd = { d: day, n: 0 };\nsd.rl.n++; sd.rd.n++;\nif (sd.rl.n > 25) throw new Error('This public demo has reached its hourly limit (free AI quota). Please try again later. / ডেমোর ঘণ্টাভিত্তিক সীমা শেষ, একটু পরে চেষ্টা করুন।');\nif (sd.rd.n > 100) throw new Error('This public demo has reached its daily limit (free AI quota). Please try again tomorrow. / আজকের সীমা শেষ, আগামীকাল চেষ্টা করুন।');\nconst f = $input.first().json;\nconst PRODUCTS = {\"Cotton Panjabi (M)\": [1450, 0.6], \"Smartwatch S9\": [3200, 0.4], \"Skincare combo pack\": [1890, 0.8], \"Leather wallet\": [950, 0.3], \"Bluetooth headphones\": [2600, 0.5]};\nlet items = pick(f, 'items', 'Products'); items = arr(items).filter(x => PRODUCTS[x]).slice(0, 5);\nif (!items.length) throw new Error('Please choose at least one product.');\nconst district = pick(f, 'district', 'District') || 'Dhaka';\nconst order = { id: 'ORD-' + String(Date.now()).slice(-6), name: clip(pick(f, 'name', 'Customer name'), 60), phone: clip(pick(f, 'phone', 'Mobile number'), 20), district,\n  address: clip(pick(f, 'address', 'Delivery address'), 300), items, payment: pick(f, 'payment', 'Payment') || 'Cash on Delivery',\n  total: items.reduce((a, x) => a + PRODUCTS[x][0], 0), weight: items.reduce((a, x) => a + PRODUCTS[x][1], 0), delivery_fee: /dhaka/i.test(district) ? 70 : 130 };\nreturn [{ json: { ctx: { order } } }];"
+      },
+      "id": "7a027de7-6cb8-5957-a632-f83ffb693da7",
+      "name": "Start + validate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "szCsOrderRisk001",
+          "mode": "id"
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "e8104cb2-e429-5f93-8056-86ca9f05ad1a",
+      "name": "SW1 · COD risk + verification (rules + AI)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\nconst pick = (o, ...keys) => { for (const k of keys) { if (o && o[k] !== undefined && o[k] !== null && o[k] !== '') return o[k]; } return ''; };\nconst clip = (s, n) => String(s ?? '').slice(0, n);\nfunction gtext(r){\n  if (r && r.error) throw new Error('The free AI model is busy right now (' + clip(JSON.stringify(r.error), 160) + '). Please try again in a minute.');\n  const m = (((r || {}).choices || [])[0] || {}).message;\n  if (!m) throw new Error('The free AI model did not answer (' + clip(JSON.stringify(r), 160) + '). Please try again in a minute.');\n  let t = m.content; if (Array.isArray(t)) t = t.map(x => x.text || '').join('');\n  t = String(t || '').replace(/【[^】]*】/g, '').trim();\n  if (!t) throw new Error('The free AI model returned an empty answer. Please try again.');\n  return t;\n}\nfunction gjson(r){\n  const t = gtext(r).replace(/^```(?:json)?\\s*/i, '').replace(/```\\s*$/, '').trim();\n  try { return JSON.parse(t); } catch (e) {\n    const a = t.indexOf('{'), b = t.lastIndexOf('}');\n    if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1)); } catch (e2) {} }\n    throw new Error('The free AI model answered in a broken format. Please press back and try again.');\n  }\n}\nfunction gsources(r){\n  const m = ((((r || {}).choices) || [])[0] || {}).message || {}; const out = [];\n  for (const t of (m.executed_tools || [])) {\n    for (const x of String(t.output || '').matchAll(/【\\d+†([^†】]+)†([^】\\s]+)】/g)) {\n      const d = x[2].trim(); const title = x[1].replace(/\\s*L\\d+:\\s*/g, ' ').replace(/\\\\\\|/g, '|').replace(/\\s+/g, ' ').trim();\n      if (/^[a-z0-9.-]+\\.[a-z]{2,}$/i.test(d) && !out.find(o => o.title === title)) out.push({ title, uri: 'https://' + d });\n    }\n  }\n  return out;\n}\nconst arr = x => Array.isArray(x) ? x : (x ? [x] : []);\nconst CARD = 'style=\"background:#f6f7fb;border:1px solid #e3e6ef;border-radius:10px;padding:14px 16px;margin:12px 0;text-align:left\"';\nconst H = (t) => '<h3 style=\"margin:18px 0 6px;font-size:16px;text-align:left\">' + t + '</h3>';\nconst P = (t) => '<p style=\"margin:6px 0;text-align:left;line-height:1.5\">' + t + '</p>';\nconst UL = (a) => '<ul style=\"text-align:left;margin:6px 0 6px 18px;line-height:1.5\">' + arr(a).map(x => '<li>' + esc(typeof x === 'object' ? JSON.stringify(x) : x) + '</li>').join('') + '</ul>';\nconst BADGE = (t, c) => '<span style=\"display:inline-block;padding:3px 10px;border-radius:999px;background:' + c + ';color:#fff;font-size:12px;font-weight:600\">' + esc(t) + '</span>';\nconst TABLE = (rows) => '<table style=\"width:100%;font-size:14px;text-align:left;margin-top:6px\">' + rows.map(r => '<tr><td style=\"color:#666;padding:2px 8px 2px 0;vertical-align:top\">' + esc(r[0]) + '</td><td><b>' + esc(r[1]) + '</b></td></tr>').join('') + '</table>';\nconst GRID = (head, rows) => '<div style=\"overflow-x:auto\"><table style=\"width:100%;border-collapse:collapse;background:#fff;font-size:13px;text-align:left\"><tr style=\"background:#eaecf3\">' + head.map(h => '<th style=\"padding:5px\">' + esc(h) + '</th>').join('') + '</tr>' + rows.map(r => '<tr>' + r.map(c => '<td style=\"padding:5px;border-top:1px solid #e3e6ef;vertical-align:top\">' + c + '</td>').join('') + '</tr>').join('') + '</table></div>';\nconst LANG = l => /bang|বাং/i.test(String(l)) ? 'Bangla written in Bengali script (বাংলা অক্ষরে), never Banglish/Latin letters' : 'English';\nconst BLOG = t => String(t || '').split(/\\n/).map(l => l.trim()).filter(Boolean).map(l => /^#{1,4} /.test(l) ? '<h4 style=\"margin:12px 0 4px;text-align:left\">' + esc(l.replace(/^#+ /, '')) + '</h4>' : P(esc(l))).join('');\nconst nl2br = s => esc(s).replace(/\\n/g, '<br>');\nconst NOTE = '<div style=\"margin:18px 0 6px;padding:10px 12px;border-radius:8px;background:#fff8e1;border:1px solid #f3d27a;font-size:12.5px;text-align:left;line-height:1.5\">⚠️ Note: this public demo runs on free AI models, so accuracy is limited. With paid, better models the output is much better.<br>⚠️ নোট: এই ডেমোতে ফ্রি AI মডেল ব্যবহার করা হয়েছে, তাই নির্ভুলতা সীমিত। পেইড ও উন্নত মডেল ব্যবহার করলে আউটপুট অনেক ভালো হবে।</div>';\nconst FOOT = NOTE + '<p style=\"margin-top:14px;font-size:12px;color:#888;text-align:center\">Demo built with self-hosted n8n + free AI models (Groq gpt-oss / OpenRouter :free) by <a href=\"https://saizul.com/ai-automation-projects/\" target=\"_blank\">Saizul Amin</a>. All data is sample/fake. In production this connects to your real channels, CRM and systems.</p>';\n\nconst ctx = $input.first().json.ctx; const o = ctx.order, rk = ctx.risk, v = ctx.v;\nconst color = { High: '#c0392b', Medium: '#d68910', Low: '#1e8449' }[rk.level];\nconst html = '<div style=\"text-align:center\">' + BADGE('Order ' + o.id + ' · COD risk ' + rk.level + ' (' + rk.score + '/100)', color) + '</div>' +\n  '<div ' + CARD + '><b>① Risk check</b>' + (rk.reasons.length ? UL(rk.reasons) : P('No risk signals found.')) + TABLE([['Items', o.items.join(', ')], ['Total', o.total + ' BDT + ' + o.delivery_fee + ' delivery'], ['Address (AI-normalised)', v.normalized_address], ['Zone', v.area_inside_dhaka ? 'Inside Dhaka' : 'Outside Dhaka'], ['Advance?', v.advance_payment_advice]]) + '</div>' +\n  '<div ' + CARD + '><b>💬 Verification message sent to the customer:</b>' + P(nl2br(v.verification_message)) + '<b>Call script:</b>' + UL(v.call_script_bn) + '</div>';\nreturn [{ json: { ctx, page: html } }];"
+      },
+      "id": "95ca8f4b-09b0-59e1-83a3-c33b0b083154",
+      "name": "Verification page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "page",
+        "options": {
+          "formTitle": "Step 2 · Order verification",
+          "formDescription": "The customer receives the message above on WhatsApp/SMS. Answer as the customer.",
+          "buttonLabel": "Send reply"
+        },
+        "defineForm": "fields",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Info",
+              "fieldName": "info",
+              "fieldType": "html",
+              "html": "={{ $json.page }}"
+            },
+            {
+              "fieldLabel": "You are now the customer. Reply to the verification:",
+              "fieldName": "answer",
+              "fieldType": "radio",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "✅ Confirm the order"
+                  },
+                  {
+                    "option": "❌ Cancel the order"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "id": "3a9e4663-0225-5e00-97eb-043374fb8acf",
+      "name": "Customer reply (simulated)",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        880,
+        0
+      ],
+      "webhookId": "3a9e4663-0225-5e00-97eb-043374fb8acf"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\nconst pick = (o, ...keys) => { for (const k of keys) { if (o && o[k] !== undefined && o[k] !== null && o[k] !== '') return o[k]; } return ''; };\nconst clip = (s, n) => String(s ?? '').slice(0, n);\nfunction gtext(r){\n  if (r && r.error) throw new Error('The free AI model is busy right now (' + clip(JSON.stringify(r.error), 160) + '). Please try again in a minute.');\n  const m = (((r || {}).choices || [])[0] || {}).message;\n  if (!m) throw new Error('The free AI model did not answer (' + clip(JSON.stringify(r), 160) + '). Please try again in a minute.');\n  let t = m.content; if (Array.isArray(t)) t = t.map(x => x.text || '').join('');\n  t = String(t || '').replace(/【[^】]*】/g, '').trim();\n  if (!t) throw new Error('The free AI model returned an empty answer. Please try again.');\n  return t;\n}\nfunction gjson(r){\n  const t = gtext(r).replace(/^```(?:json)?\\s*/i, '').replace(/```\\s*$/, '').trim();\n  try { return JSON.parse(t); } catch (e) {\n    const a = t.indexOf('{'), b = t.lastIndexOf('}');\n    if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1)); } catch (e2) {} }\n    throw new Error('The free AI model answered in a broken format. Please press back and try again.');\n  }\n}\nfunction gsources(r){\n  const m = ((((r || {}).choices) || [])[0] || {}).message || {}; const out = [];\n  for (const t of (m.executed_tools || [])) {\n    for (const x of String(t.output || '').matchAll(/【\\d+†([^†】]+)†([^】\\s]+)】/g)) {\n      const d = x[2].trim(); const title = x[1].replace(/\\s*L\\d+:\\s*/g, ' ').replace(/\\\\\\|/g, '|').replace(/\\s+/g, ' ').trim();\n      if (/^[a-z0-9.-]+\\.[a-z]{2,}$/i.test(d) && !out.find(o => o.title === title)) out.push({ title, uri: 'https://' + d });\n    }\n  }\n  return out;\n}\nconst arr = x => Array.isArray(x) ? x : (x ? [x] : []);\nconst CARD = 'style=\"background:#f6f7fb;border:1px solid #e3e6ef;border-radius:10px;padding:14px 16px;margin:12px 0;text-align:left\"';\nconst H = (t) => '<h3 style=\"margin:18px 0 6px;font-size:16px;text-align:left\">' + t + '</h3>';\nconst P = (t) => '<p style=\"margin:6px 0;text-align:left;line-height:1.5\">' + t + '</p>';\nconst UL = (a) => '<ul style=\"text-align:left;margin:6px 0 6px 18px;line-height:1.5\">' + arr(a).map(x => '<li>' + esc(typeof x === 'object' ? JSON.stringify(x) : x) + '</li>').join('') + '</ul>';\nconst BADGE = (t, c) => '<span style=\"display:inline-block;padding:3px 10px;border-radius:999px;background:' + c + ';color:#fff;font-size:12px;font-weight:600\">' + esc(t) + '</span>';\nconst TABLE = (rows) => '<table style=\"width:100%;font-size:14px;text-align:left;margin-top:6px\">' + rows.map(r => '<tr><td style=\"color:#666;padding:2px 8px 2px 0;vertical-align:top\">' + esc(r[0]) + '</td><td><b>' + esc(r[1]) + '</b></td></tr>').join('') + '</table>';\nconst GRID = (head, rows) => '<div style=\"overflow-x:auto\"><table style=\"width:100%;border-collapse:collapse;background:#fff;font-size:13px;text-align:left\"><tr style=\"background:#eaecf3\">' + head.map(h => '<th style=\"padding:5px\">' + esc(h) + '</th>').join('') + '</tr>' + rows.map(r => '<tr>' + r.map(c => '<td style=\"padding:5px;border-top:1px solid #e3e6ef;vertical-align:top\">' + c + '</td>').join('') + '</tr>').join('') + '</table></div>';\nconst LANG = l => /bang|বাং/i.test(String(l)) ? 'Bangla written in Bengali script (বাংলা অক্ষরে), never Banglish/Latin letters' : 'English';\nconst BLOG = t => String(t || '').split(/\\n/).map(l => l.trim()).filter(Boolean).map(l => /^#{1,4} /.test(l) ? '<h4 style=\"margin:12px 0 4px;text-align:left\">' + esc(l.replace(/^#+ /, '')) + '</h4>' : P(esc(l))).join('');\nconst nl2br = s => esc(s).replace(/\\n/g, '<br>');\nconst NOTE = '<div style=\"margin:18px 0 6px;padding:10px 12px;border-radius:8px;background:#fff8e1;border:1px solid #f3d27a;font-size:12.5px;text-align:left;line-height:1.5\">⚠️ Note: this public demo runs on free AI models, so accuracy is limited. With paid, better models the output is much better.<br>⚠️ নোট: এই ডেমোতে ফ্রি AI মডেল ব্যবহার করা হয়েছে, তাই নির্ভুলতা সীমিত। পেইড ও উন্নত মডেল ব্যবহার করলে আউটপুট অনেক ভালো হবে।</div>';\nconst FOOT = NOTE + '<p style=\"margin-top:14px;font-size:12px;color:#888;text-align:center\">Demo built with self-hosted n8n + free AI models (Groq gpt-oss / OpenRouter :free) by <a href=\"https://saizul.com/ai-automation-projects/\" target=\"_blank\">Saizul Amin</a>. All data is sample/fake. In production this connects to your real channels, CRM and systems.</p>';\n\nconst ctx = $('Verification page').first().json.ctx; const a = String($input.first().json.answer || $input.first().json['You are now the customer. Reply to the verification:'] || '');\nctx.confirmed = a.includes('Confirm');\nreturn [{ json: { ctx, confirmed: ctx.confirmed } }];"
+      },
+      "id": "e7d49e08-ac2c-56f2-ad83-239b33ffa2fd",
+      "name": "Confirmed?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.confirmed }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "6cf9d2fd-5821-5492-ab07-b60624844d0b",
+      "name": "Order confirmed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "szCsOrderShip002",
+          "mode": "id"
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "dd54657b-106a-59e2-80dd-483da9c7a931",
+      "name": "SW2 · Courier selection + booking",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1540,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\nconst pick = (o, ...keys) => { for (const k of keys) { if (o && o[k] !== undefined && o[k] !== null && o[k] !== '') return o[k]; } return ''; };\nconst clip = (s, n) => String(s ?? '').slice(0, n);\nfunction gtext(r){\n  if (r && r.error) throw new Error('The free AI model is busy right now (' + clip(JSON.stringify(r.error), 160) + '). Please try again in a minute.');\n  const m = (((r || {}).choices || [])[0] || {}).message;\n  if (!m) throw new Error('The free AI model did not answer (' + clip(JSON.stringify(r), 160) + '). Please try again in a minute.');\n  let t = m.content; if (Array.isArray(t)) t = t.map(x => x.text || '').join('');\n  t = String(t || '').replace(/【[^】]*】/g, '').trim();\n  if (!t) throw new Error('The free AI model returned an empty answer. Please try again.');\n  return t;\n}\nfunction gjson(r){\n  const t = gtext(r).replace(/^```(?:json)?\\s*/i, '').replace(/```\\s*$/, '').trim();\n  try { return JSON.parse(t); } catch (e) {\n    const a = t.indexOf('{'), b = t.lastIndexOf('}');\n    if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1)); } catch (e2) {} }\n    throw new Error('The free AI model answered in a broken format. Please press back and try again.');\n  }\n}\nfunction gsources(r){\n  const m = ((((r || {}).choices) || [])[0] || {}).message || {}; const out = [];\n  for (const t of (m.executed_tools || [])) {\n    for (const x of String(t.output || '').matchAll(/【\\d+†([^†】]+)†([^】\\s]+)】/g)) {\n      const d = x[2].trim(); const title = x[1].replace(/\\s*L\\d+:\\s*/g, ' ').replace(/\\\\\\|/g, '|').replace(/\\s+/g, ' ').trim();\n      if (/^[a-z0-9.-]+\\.[a-z]{2,}$/i.test(d) && !out.find(o => o.title === title)) out.push({ title, uri: 'https://' + d });\n    }\n  }\n  return out;\n}\nconst arr = x => Array.isArray(x) ? x : (x ? [x] : []);\nconst CARD = 'style=\"background:#f6f7fb;border:1px solid #e3e6ef;border-radius:10px;padding:14px 16px;margin:12px 0;text-align:left\"';\nconst H = (t) => '<h3 style=\"margin:18px 0 6px;font-size:16px;text-align:left\">' + t + '</h3>';\nconst P = (t) => '<p style=\"margin:6px 0;text-align:left;line-height:1.5\">' + t + '</p>';\nconst UL = (a) => '<ul style=\"text-align:left;margin:6px 0 6px 18px;line-height:1.5\">' + arr(a).map(x => '<li>' + esc(typeof x === 'object' ? JSON.stringify(x) : x) + '</li>').join('') + '</ul>';\nconst BADGE = (t, c) => '<span style=\"display:inline-block;padding:3px 10px;border-radius:999px;background:' + c + ';color:#fff;font-size:12px;font-weight:600\">' + esc(t) + '</span>';\nconst TABLE = (rows) => '<table style=\"width:100%;font-size:14px;text-align:left;margin-top:6px\">' + rows.map(r => '<tr><td style=\"color:#666;padding:2px 8px 2px 0;vertical-align:top\">' + esc(r[0]) + '</td><td><b>' + esc(r[1]) + '</b></td></tr>').join('') + '</table>';\nconst GRID = (head, rows) => '<div style=\"overflow-x:auto\"><table style=\"width:100%;border-collapse:collapse;background:#fff;font-size:13px;text-align:left\"><tr style=\"background:#eaecf3\">' + head.map(h => '<th style=\"padding:5px\">' + esc(h) + '</th>').join('') + '</tr>' + rows.map(r => '<tr>' + r.map(c => '<td style=\"padding:5px;border-top:1px solid #e3e6ef;vertical-align:top\">' + c + '</td>').join('') + '</tr>').join('') + '</table></div>';\nconst LANG = l => /bang|বাং/i.test(String(l)) ? 'Bangla written in Bengali script (বাংলা অক্ষরে), never Banglish/Latin letters' : 'English';\nconst BLOG = t => String(t || '').split(/\\n/).map(l => l.trim()).filter(Boolean).map(l => /^#{1,4} /.test(l) ? '<h4 style=\"margin:12px 0 4px;text-align:left\">' + esc(l.replace(/^#+ /, '')) + '</h4>' : P(esc(l))).join('');\nconst nl2br = s => esc(s).replace(/\\n/g, '<br>');\nconst NOTE = '<div style=\"margin:18px 0 6px;padding:10px 12px;border-radius:8px;background:#fff8e1;border:1px solid #f3d27a;font-size:12.5px;text-align:left;line-height:1.5\">⚠️ Note: this public demo runs on free AI models, so accuracy is limited. With paid, better models the output is much better.<br>⚠️ নোট: এই ডেমোতে ফ্রি AI মডেল ব্যবহার করা হয়েছে, তাই নির্ভুলতা সীমিত। পেইড ও উন্নত মডেল ব্যবহার করলে আউটপুট অনেক ভালো হবে।</div>';\nconst FOOT = NOTE + '<p style=\"margin-top:14px;font-size:12px;color:#888;text-align:center\">Demo built with self-hosted n8n + free AI models (Groq gpt-oss / OpenRouter :free) by <a href=\"https://saizul.com/ai-automation-projects/\" target=\"_blank\">Saizul Amin</a>. All data is sample/fake. In production this connects to your real channels, CRM and systems.</p>';\n\nconst ctx = $input.first().json.ctx; const s = ctx.ship;\nconst html = '<div style=\"text-align:center\">' + BADGE('Booked with ' + s.chosen + ' · ' + s.consignment + ' (simulated)', '#1e8449') + '</div>' +\n  '<div ' + CARD + '><b>② Courier comparison (' + esc(s.zone) + ', ' + s.kg + ' kg, demo rate cards)</b>' + GRID(['Courier', 'Charge (BDT)', 'Days', 'Success rate'], s.quotes.map(q => [esc(q.courier) + (q.courier === s.chosen ? ' ✅' : ''), esc(q.charge), esc(q.days), Math.round(q.success * 100) + '%'])) +\n  P('Cash to collect: <b>' + s.collect + ' BDT</b> · ETA ' + esc(s.eta_days) + ' days') + '</div>';\nreturn [{ json: { ctx, page: html } }];"
+      },
+      "id": "1a76cbf4-7764-546a-83db-899cac3d9fd7",
+      "name": "Shipment page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "page",
+        "options": {
+          "formTitle": "Step 3 · Delivered → review request",
+          "formDescription": "After delivery the customer gets a review request. Write one as the customer.",
+          "buttonLabel": "Submit review"
+        },
+        "defineForm": "fields",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Info",
+              "fieldName": "info",
+              "fieldType": "html",
+              "html": "={{ $json.page }}"
+            },
+            {
+              "fieldLabel": "Parcel delivered! As the customer, rate it",
+              "fieldName": "rating",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "5"
+                  },
+                  {
+                    "option": "4"
+                  },
+                  {
+                    "option": "3"
+                  },
+                  {
+                    "option": "2"
+                  },
+                  {
+                    "option": "1"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Write a short review (Bangla or English)",
+              "fieldName": "review",
+              "fieldType": "textarea",
+              "requiredField": true,
+              "placeholder": "e.g. প্রোডাক্ট ভালো, কিন্তু ডেলিভারি ২ দিন দেরি হয়েছে"
+            }
+          ]
+        }
+      },
+      "id": "48245d04-f6e6-53cb-bf47-ff736031599a",
+      "name": "Customer review (simulated)",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        1980,
+        -120
+      ],
+      "webhookId": "48245d04-f6e6-53cb-bf47-ff736031599a"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\nconst pick = (o, ...keys) => { for (const k of keys) { if (o && o[k] !== undefined && o[k] !== null && o[k] !== '') return o[k]; } return ''; };\nconst clip = (s, n) => String(s ?? '').slice(0, n);\nfunction gtext(r){\n  if (r && r.error) throw new Error('The free AI model is busy right now (' + clip(JSON.stringify(r.error), 160) + '). Please try again in a minute.');\n  const m = (((r || {}).choices || [])[0] || {}).message;\n  if (!m) throw new Error('The free AI model did not answer (' + clip(JSON.stringify(r), 160) + '). Please try again in a minute.');\n  let t = m.content; if (Array.isArray(t)) t = t.map(x => x.text || '').join('');\n  t = String(t || '').replace(/【[^】]*】/g, '').trim();\n  if (!t) throw new Error('The free AI model returned an empty answer. Please try again.');\n  return t;\n}\nfunction gjson(r){\n  const t = gtext(r).replace(/^```(?:json)?\\s*/i, '').replace(/```\\s*$/, '').trim();\n  try { return JSON.parse(t); } catch (e) {\n    const a = t.indexOf('{'), b = t.lastIndexOf('}');\n    if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1)); } catch (e2) {} }\n    throw new Error('The free AI model answered in a broken format. Please press back and try again.');\n  }\n}\nfunction gsources(r){\n  const m = ((((r || {}).choices) || [])[0] || {}).message || {}; const out = [];\n  for (const t of (m.executed_tools || [])) {\n    for (const x of String(t.output || '').matchAll(/【\\d+†([^†】]+)†([^】\\s]+)】/g)) {\n      const d = x[2].trim(); const title = x[1].replace(/\\s*L\\d+:\\s*/g, ' ').replace(/\\\\\\|/g, '|').replace(/\\s+/g, ' ').trim();\n      if (/^[a-z0-9.-]+\\.[a-z]{2,}$/i.test(d) && !out.find(o => o.title === title)) out.push({ title, uri: 'https://' + d });\n    }\n  }\n  return out;\n}\nconst arr = x => Array.isArray(x) ? x : (x ? [x] : []);\nconst CARD = 'style=\"background:#f6f7fb;border:1px solid #e3e6ef;border-radius:10px;padding:14px 16px;margin:12px 0;text-align:left\"';\nconst H = (t) => '<h3 style=\"margin:18px 0 6px;font-size:16px;text-align:left\">' + t + '</h3>';\nconst P = (t) => '<p style=\"margin:6px 0;text-align:left;line-height:1.5\">' + t + '</p>';\nconst UL = (a) => '<ul style=\"text-align:left;margin:6px 0 6px 18px;line-height:1.5\">' + arr(a).map(x => '<li>' + esc(typeof x === 'object' ? JSON.stringify(x) : x) + '</li>').join('') + '</ul>';\nconst BADGE = (t, c) => '<span style=\"display:inline-block;padding:3px 10px;border-radius:999px;background:' + c + ';color:#fff;font-size:12px;font-weight:600\">' + esc(t) + '</span>';\nconst TABLE = (rows) => '<table style=\"width:100%;font-size:14px;text-align:left;margin-top:6px\">' + rows.map(r => '<tr><td style=\"color:#666;padding:2px 8px 2px 0;vertical-align:top\">' + esc(r[0]) + '</td><td><b>' + esc(r[1]) + '</b></td></tr>').join('') + '</table>';\nconst GRID = (head, rows) => '<div style=\"overflow-x:auto\"><table style=\"width:100%;border-collapse:collapse;background:#fff;font-size:13px;text-align:left\"><tr style=\"background:#eaecf3\">' + head.map(h => '<th style=\"padding:5px\">' + esc(h) + '</th>').join('') + '</tr>' + rows.map(r => '<tr>' + r.map(c => '<td style=\"padding:5px;border-top:1px solid #e3e6ef;vertical-align:top\">' + c + '</td>').join('') + '</tr>').join('') + '</table></div>';\nconst LANG = l => /bang|বাং/i.test(String(l)) ? 'Bangla written in Bengali script (বাংলা অক্ষরে), never Banglish/Latin letters' : 'English';\nconst BLOG = t => String(t || '').split(/\\n/).map(l => l.trim()).filter(Boolean).map(l => /^#{1,4} /.test(l) ? '<h4 style=\"margin:12px 0 4px;text-align:left\">' + esc(l.replace(/^#+ /, '')) + '</h4>' : P(esc(l))).join('');\nconst nl2br = s => esc(s).replace(/\\n/g, '<br>');\nconst NOTE = '<div style=\"margin:18px 0 6px;padding:10px 12px;border-radius:8px;background:#fff8e1;border:1px solid #f3d27a;font-size:12.5px;text-align:left;line-height:1.5\">⚠️ Note: this public demo runs on free AI models, so accuracy is limited. With paid, better models the output is much better.<br>⚠️ নোট: এই ডেমোতে ফ্রি AI মডেল ব্যবহার করা হয়েছে, তাই নির্ভুলতা সীমিত। পেইড ও উন্নত মডেল ব্যবহার করলে আউটপুট অনেক ভালো হবে।</div>';\nconst FOOT = NOTE + '<p style=\"margin-top:14px;font-size:12px;color:#888;text-align:center\">Demo built with self-hosted n8n + free AI models (Groq gpt-oss / OpenRouter :free) by <a href=\"https://saizul.com/ai-automation-projects/\" target=\"_blank\">Saizul Amin</a>. All data is sample/fake. In production this connects to your real channels, CRM and systems.</p>';\n\nconst ctx = $('Shipment page').first().json.ctx; const j = $input.first().json;\nctx.review = { rating: Number(j.rating || j['Parcel delivered! As the customer, rate it']) || 5, text: clip(j.review || j['Write a short review (Bangla or English)'] || '', 600) };\nreturn [{ json: { ctx } }];"
+      },
+      "id": "080d60a6-6809-5351-a9fd-f7b87a9a6891",
+      "name": "Attach review",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "szCsOrderRevw003",
+          "mode": "id"
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "abbed56b-b298-56bc-afc3-013cb0017522",
+      "name": "SW3 · Delivery updates + review loop (AI)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2420,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\nconst pick = (o, ...keys) => { for (const k of keys) { if (o && o[k] !== undefined && o[k] !== null && o[k] !== '') return o[k]; } return ''; };\nconst clip = (s, n) => String(s ?? '').slice(0, n);\nfunction gtext(r){\n  if (r && r.error) throw new Error('The free AI model is busy right now (' + clip(JSON.stringify(r.error), 160) + '). Please try again in a minute.');\n  const m = (((r || {}).choices || [])[0] || {}).message;\n  if (!m) throw new Error('The free AI model did not answer (' + clip(JSON.stringify(r), 160) + '). Please try again in a minute.');\n  let t = m.content; if (Array.isArray(t)) t = t.map(x => x.text || '').join('');\n  t = String(t || '').replace(/【[^】]*】/g, '').trim();\n  if (!t) throw new Error('The free AI model returned an empty answer. Please try again.');\n  return t;\n}\nfunction gjson(r){\n  const t = gtext(r).replace(/^```(?:json)?\\s*/i, '').replace(/```\\s*$/, '').trim();\n  try { return JSON.parse(t); } catch (e) {\n    const a = t.indexOf('{'), b = t.lastIndexOf('}');\n    if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1)); } catch (e2) {} }\n    throw new Error('The free AI model answered in a broken format. Please press back and try again.');\n  }\n}\nfunction gsources(r){\n  const m = ((((r || {}).choices) || [])[0] || {}).message || {}; const out = [];\n  for (const t of (m.executed_tools || [])) {\n    for (const x of String(t.output || '').matchAll(/【\\d+†([^†】]+)†([^】\\s]+)】/g)) {\n      const d = x[2].trim(); const title = x[1].replace(/\\s*L\\d+:\\s*/g, ' ').replace(/\\\\\\|/g, '|').replace(/\\s+/g, ' ').trim();\n      if (/^[a-z0-9.-]+\\.[a-z]{2,}$/i.test(d) && !out.find(o => o.title === title)) out.push({ title, uri: 'https://' + d });\n    }\n  }\n  return out;\n}\nconst arr = x => Array.isArray(x) ? x : (x ? [x] : []);\nconst CARD = 'style=\"background:#f6f7fb;border:1px solid #e3e6ef;border-radius:10px;padding:14px 16px;margin:12px 0;text-align:left\"';\nconst H = (t) => '<h3 style=\"margin:18px 0 6px;font-size:16px;text-align:left\">' + t + '</h3>';\nconst P = (t) => '<p style=\"margin:6px 0;text-align:left;line-height:1.5\">' + t + '</p>';\nconst UL = (a) => '<ul style=\"text-align:left;margin:6px 0 6px 18px;line-height:1.5\">' + arr(a).map(x => '<li>' + esc(typeof x === 'object' ? JSON.stringify(x) : x) + '</li>').join('') + '</ul>';\nconst BADGE = (t, c) => '<span style=\"display:inline-block;padding:3px 10px;border-radius:999px;background:' + c + ';color:#fff;font-size:12px;font-weight:600\">' + esc(t) + '</span>';\nconst TABLE = (rows) => '<table style=\"width:100%;font-size:14px;text-align:left;margin-top:6px\">' + rows.map(r => '<tr><td style=\"color:#666;padding:2px 8px 2px 0;vertical-align:top\">' + esc(r[0]) + '</td><td><b>' + esc(r[1]) + '</b></td></tr>').join('') + '</table>';\nconst GRID = (head, rows) => '<div style=\"overflow-x:auto\"><table style=\"width:100%;border-collapse:collapse;background:#fff;font-size:13px;text-align:left\"><tr style=\"background:#eaecf3\">' + head.map(h => '<th style=\"padding:5px\">' + esc(h) + '</th>').join('') + '</tr>' + rows.map(r => '<tr>' + r.map(c => '<td style=\"padding:5px;border-top:1px solid #e3e6ef;vertical-align:top\">' + c + '</td>').join('') + '</tr>').join('') + '</table></div>';\nconst LANG = l => /bang|বাং/i.test(String(l)) ? 'Bangla written in Bengali script (বাংলা অক্ষরে), never Banglish/Latin letters' : 'English';\nconst BLOG = t => String(t || '').split(/\\n/).map(l => l.trim()).filter(Boolean).map(l => /^#{1,4} /.test(l) ? '<h4 style=\"margin:12px 0 4px;text-align:left\">' + esc(l.replace(/^#+ /, '')) + '</h4>' : P(esc(l))).join('');\nconst nl2br = s => esc(s).replace(/\\n/g, '<br>');\nconst NOTE = '<div style=\"margin:18px 0 6px;padding:10px 12px;border-radius:8px;background:#fff8e1;border:1px solid #f3d27a;font-size:12.5px;text-align:left;line-height:1.5\">⚠️ Note: this public demo runs on free AI models, so accuracy is limited. With paid, better models the output is much better.<br>⚠️ নোট: এই ডেমোতে ফ্রি AI মডেল ব্যবহার করা হয়েছে, তাই নির্ভুলতা সীমিত। পেইড ও উন্নত মডেল ব্যবহার করলে আউটপুট অনেক ভালো হবে।</div>';\nconst FOOT = NOTE + '<p style=\"margin-top:14px;font-size:12px;color:#888;text-align:center\">Demo built with self-hosted n8n + free AI models (Groq gpt-oss / OpenRouter :free) by <a href=\"https://saizul.com/ai-automation-projects/\" target=\"_blank\">Saizul Amin</a>. All data is sample/fake. In production this connects to your real channels, CRM and systems.</p>';\n\nconst ctx = $input.first().json.ctx; const c = ctx.cx;\nconst html = '<div style=\"text-align:center\">' + BADGE('Review: ' + c.sentiment + ' (' + ctx.review.rating + '/5)', c.sentiment === 'Negative' ? '#c0392b' : c.sentiment === 'Neutral' ? '#d68910' : '#1e8449') + (c.escalate ? ' ' + BADGE('Escalated to a human', '#8e44ad') : '') + '</div>' +\n  '<div ' + CARD + '><b>③ Customer messages sent automatically</b>' + P('<b>Dispatch SMS:</b> ' + nl2br(c.dispatch_sms_bn)) + P('<b>Delivered SMS:</b> ' + nl2br(c.delivered_sms_bn)) + '</div>' +\n  '<div ' + CARD + '><b>Review analysis</b>' + TABLE([['Review', ctx.review.text], ['Topics', arr(c.topics).join(', ')], ['Public reply', c.public_reply]]) + (c.escalate ? P('<b>Recovery offer for the human agent:</b> ' + esc(c.recovery_offer)) : '') + '</div>' +\n  '<div ' + CARD + '><b>Full order timeline</b>' + UL(['Order ' + ctx.order.id + ' placed (' + ctx.order.payment + ', ' + ctx.order.total + ' BDT)', 'COD risk ' + ctx.risk.level + ' → verification sent', 'Customer confirmed', 'Booked ' + ctx.ship.chosen + ' ' + ctx.ship.consignment, 'Delivered → review ' + ctx.review.rating + '/5 → ' + c.sentiment]) + '</div>' + FOOT;\nreturn [{ json: { html } }];"
+      },
+      "id": "7538dd36-33a1-529a-ae90-7ba125c2bd61",
+      "name": "Render result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "showText",
+        "responseText": "={{ $json.html }}",
+        "options": {
+          "formTitle": "Order lifecycle complete"
+        }
+      },
+      "id": "ee936205-0ad6-5c79-9514-313530cf108a",
+      "name": "Show result",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        2860,
+        -120
+      ],
+      "webhookId": "ee936205-0ad6-5c79-9514-313530cf108a"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));\nconst pick = (o, ...keys) => { for (const k of keys) { if (o && o[k] !== undefined && o[k] !== null && o[k] !== '') return o[k]; } return ''; };\nconst clip = (s, n) => String(s ?? '').slice(0, n);\nfunction gtext(r){\n  if (r && r.error) throw new Error('The free AI model is busy right now (' + clip(JSON.stringify(r.error), 160) + '). Please try again in a minute.');\n  const m = (((r || {}).choices || [])[0] || {}).message;\n  if (!m) throw new Error('The free AI model did not answer (' + clip(JSON.stringify(r), 160) + '). Please try again in a minute.');\n  let t = m.content; if (Array.isArray(t)) t = t.map(x => x.text || '').join('');\n  t = String(t || '').replace(/【[^】]*】/g, '').trim();\n  if (!t) throw new Error('The free AI model returned an empty answer. Please try again.');\n  return t;\n}\nfunction gjson(r){\n  const t = gtext(r).replace(/^```(?:json)?\\s*/i, '').replace(/```\\s*$/, '').trim();\n  try { return JSON.parse(t); } catch (e) {\n    const a = t.indexOf('{'), b = t.lastIndexOf('}');\n    if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1)); } catch (e2) {} }\n    throw new Error('The free AI model answered in a broken format. Please press back and try again.');\n  }\n}\nfunction gsources(r){\n  const m = ((((r || {}).choices) || [])[0] || {}).message || {}; const out = [];\n  for (const t of (m.executed_tools || [])) {\n    for (const x of String(t.output || '').matchAll(/【\\d+†([^†】]+)†([^】\\s]+)】/g)) {\n      const d = x[2].trim(); const title = x[1].replace(/\\s*L\\d+:\\s*/g, ' ').replace(/\\\\\\|/g, '|').replace(/\\s+/g, ' ').trim();\n      if (/^[a-z0-9.-]+\\.[a-z]{2,}$/i.test(d) && !out.find(o => o.title === title)) out.push({ title, uri: 'https://' + d });\n    }\n  }\n  return out;\n}\nconst arr = x => Array.isArray(x) ? x : (x ? [x] : []);\nconst CARD = 'style=\"background:#f6f7fb;border:1px solid #e3e6ef;border-radius:10px;padding:14px 16px;margin:12px 0;text-align:left\"';\nconst H = (t) => '<h3 style=\"margin:18px 0 6px;font-size:16px;text-align:left\">' + t + '</h3>';\nconst P = (t) => '<p style=\"margin:6px 0;text-align:left;line-height:1.5\">' + t + '</p>';\nconst UL = (a) => '<ul style=\"text-align:left;margin:6px 0 6px 18px;line-height:1.5\">' + arr(a).map(x => '<li>' + esc(typeof x === 'object' ? JSON.stringify(x) : x) + '</li>').join('') + '</ul>';\nconst BADGE = (t, c) => '<span style=\"display:inline-block;padding:3px 10px;border-radius:999px;background:' + c + ';color:#fff;font-size:12px;font-weight:600\">' + esc(t) + '</span>';\nconst TABLE = (rows) => '<table style=\"width:100%;font-size:14px;text-align:left;margin-top:6px\">' + rows.map(r => '<tr><td style=\"color:#666;padding:2px 8px 2px 0;vertical-align:top\">' + esc(r[0]) + '</td><td><b>' + esc(r[1]) + '</b></td></tr>').join('') + '</table>';\nconst GRID = (head, rows) => '<div style=\"overflow-x:auto\"><table style=\"width:100%;border-collapse:collapse;background:#fff;font-size:13px;text-align:left\"><tr style=\"background:#eaecf3\">' + head.map(h => '<th style=\"padding:5px\">' + esc(h) + '</th>').join('') + '</tr>' + rows.map(r => '<tr>' + r.map(c => '<td style=\"padding:5px;border-top:1px solid #e3e6ef;vertical-align:top\">' + c + '</td>').join('') + '</tr>').join('') + '</table></div>';\nconst LANG = l => /bang|বাং/i.test(String(l)) ? 'Bangla written in Bengali script (বাংলা অক্ষরে), never Banglish/Latin letters' : 'English';\nconst BLOG = t => String(t || '').split(/\\n/).map(l => l.trim()).filter(Boolean).map(l => /^#{1,4} /.test(l) ? '<h4 style=\"margin:12px 0 4px;text-align:left\">' + esc(l.replace(/^#+ /, '')) + '</h4>' : P(esc(l))).join('');\nconst nl2br = s => esc(s).replace(/\\n/g, '<br>');\nconst NOTE = '<div style=\"margin:18px 0 6px;padding:10px 12px;border-radius:8px;background:#fff8e1;border:1px solid #f3d27a;font-size:12.5px;text-align:left;line-height:1.5\">⚠️ Note: this public demo runs on free AI models, so accuracy is limited. With paid, better models the output is much better.<br>⚠️ নোট: এই ডেমোতে ফ্রি AI মডেল ব্যবহার করা হয়েছে, তাই নির্ভুলতা সীমিত। পেইড ও উন্নত মডেল ব্যবহার করলে আউটপুট অনেক ভালো হবে।</div>';\nconst FOOT = NOTE + '<p style=\"margin-top:14px;font-size:12px;color:#888;text-align:center\">Demo built with self-hosted n8n + free AI models (Groq gpt-oss / OpenRouter :free) by <a href=\"https://saizul.com/ai-automation-projects/\" target=\"_blank\">Saizul Amin</a>. All data is sample/fake. In production this connects to your real channels, CRM and systems.</p>';\n\nconst ctx = $input.first().json.ctx;\nconst html = '<div style=\"text-align:center\">' + BADGE('Order cancelled before dispatch · no courier cost', '#5d6d7e') + '</div>' + P('The order is closed, stock is released and the customer gets a polite cancellation SMS. A COD order cancelled at this stage costs the shop nothing, which is the point of verifying before booking the courier.') + FOOT;\nreturn [{ json: { html } }];"
+      },
+      "id": "4eeb5ed1-6ebb-5466-94ea-39e708b596e4",
+      "name": "Cancelled",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "showText",
+        "responseText": "={{ $json.html }}",
+        "options": {
+          "formTitle": "Order cancelled"
+        }
+      },
+      "id": "aec79bb5-406e-59b5-8170-fd9c05b887e5",
+      "name": "Show cancelled",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        1760,
+        140
+      ],
+      "webhookId": "aec79bb5-406e-59b5-8170-fd9c05b887e5"
+    }
+  ],
+  "connections": {
+    "Demo form": {
+      "main": [
+        [
+          {
+            "node": "Start + validate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start + validate": {
+      "main": [
+        [
+          {
+            "node": "SW1 · COD risk + verification (rules + AI)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SW1 · COD risk + verification (rules + AI)": {
+      "main": [
+        [
+          {
+            "node": "Verification page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verification page": {
+      "main": [
+        [
+          {
+            "node": "Customer reply (simulated)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Customer reply (simulated)": {
+      "main": [
+        [
+          {
+            "node": "Confirmed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirmed?": {
+      "main": [
+        [
+          {
+            "node": "Order confirmed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Order confirmed?": {
+      "main": [
+        [
+          {
+            "node": "SW2 · Courier selection + booking",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Cancelled",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SW2 · Courier selection + booking": {
+      "main": [
+        [
+          {
+            "node": "Shipment page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shipment page": {
+      "main": [
+        [
+          {
+            "node": "Customer review (simulated)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Customer review (simulated)": {
+      "main": [
+        [
+          {
+            "node": "Attach review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach review": {
+      "main": [
+        [
+          {
+            "node": "SW3 · Delivery updates + review loop (AI)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SW3 · Delivery updates + review loop (AI)": {
+      "main": [
+        [
+          {
+            "node": "Render result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render result": {
+      "main": [
+        [
+          {
+            "node": "Show result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cancelled": {
+      "main": [
+        [
+          {
+            "node": "Show cancelled",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Dhaka",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "tags": []
+}
